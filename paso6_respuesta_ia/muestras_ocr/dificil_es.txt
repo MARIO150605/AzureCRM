@@ -1,0 +1,3 @@
+No funciona el buzón de voz.
+Se corta antes de grabar el mensaje.
+Les pido que revisen la línea.

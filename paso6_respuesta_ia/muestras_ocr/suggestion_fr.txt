@@ -1,0 +1,3 @@
+Je vous suggère de créer une application mobile.
+Elle permettrait de consulter les factures.
+Ce serait pratique en déplacement.

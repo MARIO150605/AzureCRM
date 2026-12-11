@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notas de clientes · Atención al cliente</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilos.css') }}">
+</head>
+<body>
+  <main class="pagina">
+    <header class="cabecera">
+      <p class="marca"><span aria-hidden="true"></span> Atención al cliente</p>
+      <h1>Notas de clientes</h1>
+      <p class="introduccion">Sube una foto de la nota manuscrita para revisarla.</p>
+    </header>
+
+    <form class="formulario tarjeta" method="post" enctype="multipart/form-data">
+      <div>
+        <label for="imagen">Foto de la nota</label>
+        <input type="file" name="imagen" id="imagen"
+               accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff" aria-describedby="formatos" required>
+        <small id="formatos">JPG, PNG, BMP o TIFF · Menos de 20 MB</small>
+      </div>
+      <button type="submit">Procesar nota <span aria-hidden="true">→</span></button>
+    </form>
+
+    {% if avisos %}
+    <ul class="avisos" aria-label="Servicios en modo simulado">
+      {% for servicio in avisos %}
+      <li>Modo simulado: sin conexión a {{ servicio }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if error %}
+    <p class="error" role="alert">{{ error }}</p>
+    {% endif %}
+    {% if resultado %}
+    <section aria-labelledby="titulo-resultados">
+      <h2 id="titulo-resultados">Resultado</h2>
+      <div class="resultados">
+        <article class="tarjeta foto">
+          <h3>Imagen subida</h3>
+          <img src="data:image/jpeg;base64,{{ resultado.previa }}"
+               alt="Vista previa de la nota manuscrita">
+          <p class="detalle">{{ resultado.nombre }}</p>
+          {% if resultado.blob %}
+          <p class="detalle">Guardada como <code>{{ resultado.blob }}</code></p>
+          {% endif %}
+        </article>
+        {% if resultado.ocr is defined %}
+        <article class="tarjeta">
+          <h3>Texto reconocido</h3>
+          {% if resultado.ocr %}
+          <p class="texto-nota">{{ resultado.ocr }}</p>
+          {% else %}
+          <p>No encontramos texto legible. Prueba con más luz y enfoca el papel.</p>
+          {% endif %}
+        </article>
+        {% endif %}
+        {% if resultado.traduccion is defined %}
+        <article class="tarjeta">
+          <h3>Idioma y traducción al español</h3>
+          {% if resultado.traduccion.idioma %}
+          <p class="detalle">Idioma de origen <span class="etiqueta">{{ resultado.traduccion.idioma }}</span>
+            {% if resultado.traduccion.confianza is not none %}
+            · Confianza {{ "{:.0%}".format(resultado.traduccion.confianza) }}
+            {% endif %}
+          </p>
+          <p class="texto-nota">{{ resultado.traduccion.texto_es }}</p>
+          {% else %}
+          <p>No hay traducción de ejemplo para este texto. Prueba con una de las muestras.</p>
+          {% endif %}
+        </article>
+        {% endif %}
+        {% if resultado.analisis is defined %}
+        <article class="tarjeta">
+          <h3>Sentimiento</h3>
+          <p class="sentimiento">{{ resultado.analisis.etiqueta }}</p>
+          <ul class="puntuaciones">
+            {% for nombre, valor in resultado.analisis.puntuaciones.items() %}
+            <li>
+              <label for="score-{{ loop.index }}">{{ nombre }}</label>
+              <meter id="score-{{ loop.index }}" class="nivel-{{ loop.index }}"
+                     min="0" max="1" value="{{ valor }}">{{ "{:.0%}".format(valor) }}</meter>
+              <span>{{ "{:.0%}".format(valor) }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </article>
+        <article class="tarjeta">
+          <h3>Frases clave</h3>
+          {% if resultado.analisis.frases %}
+          <ul class="frases">
+            {% for frase in resultado.analisis.frases %}
+            <li class="etiqueta">{{ frase }}</li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="detalle">Sin frases clave en esta nota.</p>
+          {% endif %}
+        </article>
+        <article class="tarjeta">
+          <h3>Tipo de mensaje</h3>
+          {% set iconos = {"queja": "⚠", "sugerencia": "✦", "felicitación": "★", "consulta": "?"} %}
+          <p class="tipo tipo-{{ resultado.tipo }}">
+            <span aria-hidden="true">{{ iconos[resultado.tipo] }}</span>
+            {{ resultado.tipo | capitalize }}
+          </p>
+        </article>
+        {% endif %}
+        {% if resultado.respuesta is defined %}
+        <article class="tarjeta respuesta">
+          <h3>Borrador de respuesta al cliente</h3>
+          <div class="idiomas-respuesta">
+            <div>
+              <h4>Original · {{ resultado.traduccion.idioma }}</h4>
+              <p class="texto-nota" lang="{{ resultado.traduccion.idioma }}">{{ resultado.respuesta }}</p>
+            </div>
+            <div>
+              <h4>En español</h4>
+              {% if resultado.respuesta_es %}
+              <p class="texto-nota">{{ resultado.respuesta_es }}</p>
+              {% elif resultado.respuesta_es is defined %}
+              <p class="detalle">No hay traducción de ejemplo para este borrador.</p>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+  </main>
+</body>
+</html>
