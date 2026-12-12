@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estadísticas de Quejas</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <h1>Estadísticas de Quejas</h1>
+
+  {% if avisos %}
+    <div class="aviso">Modo simulación activo en: {{ avisos | join(", ") }}</div>
+  {% endif %}
+  {% if error %}
+    <div class="error">{{ error }}</div>
+  {% endif %}
+
+  <!-- Resumen -->
+  <div class="kpis">
+    <div class="card">
+      <div>Número de quejas</div>
+      <div class="kpi-num">{{ resumen.total_quejas }}</div>
+    </div>
+    <div class="card">
+      <div>Idiomas distintos</div>
+      <div class="kpi-num">{{ resumen.num_idiomas }}</div>
+    </div>
+    <div class="card">
+      <div>Formatos</div>
+      <div class="kpi-num kpi-formatos">
+        {% for fmt, cant in resumen.formatos.items() %}
+          <div>{{ fmt }}: {{ cant }}</div>
+        {% else %}
+          -
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <div>% Quejas negativas</div>
+      <div class="kpi-num">{{ resumen.pct_negativas }}%</div>
+    </div>
+  </div>
+
+  <!-- Gráficos -->
+  <div class="grid-charts">
+    <div class="card">
+      <h3>Por tipo</h3>
+      <canvas id="chartTipo"></canvas>
+    </div>
+    <div class="card">
+      <h3>Por sentimiento</h3>
+      <canvas id="chartSentimiento"></canvas>
+    </div>
+    <div class="card">
+      <h3>Por idioma</h3>
+      <canvas id="chartIdioma"></canvas>
+    </div>
+    <div class="card">
+      <h3>Por formato</h3>
+      <canvas id="chartFormato"></canvas>
+    </div>
+    <div class="card">
+      <h3>Sentimiento por tipo</h3>
+      <canvas id="chartSentTipo"></canvas>
+    </div>
+    <div class="card card-frases">
+      <h3>Top 5 frases clave más repetidas</h3>
+      <div class="canvas-frases-wrap">
+        <canvas id="chartFrases"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Listado y filtros -->
+  <div class="card">
+    <h2>Listado de quejas procesadas ({{ quejas | length }})</h2>
+    <form method="get" class="filtros">
+      <label>Tipo
+        <select name="tipo">
+          <option value="">Todos</option>
+          {% for t in opciones.tipos %}
+            <option value="{{ t }}" {% if filtros.tipo|lower == t|lower %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Sentimiento
+        <select name="sentimiento">
+          <option value="">Todos</option>
+          {% for s in opciones.sentimientos %}
+            <option value="{{ s }}" {% if filtros.sentimiento|lower == s|lower %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Idioma
+        <select name="idioma">
+          <option value="">Todos</option>
+          {% for i in opciones.idiomas %}
+            <option value="{{ i }}" {% if filtros.idioma|lower == i|lower %}selected{% endif %}>{{ i }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Formato
+        <select name="formato">
+          <option value="">Todos</option>
+          {% for f in opciones.formatos %}
+            <option value="{{ f }}" {% if filtros.formato|lower == f|lower %}selected{% endif %}>{{ f }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit">Filtrar</button>
+      <a href="/" class="btn">Limpiar</a>
+    </form>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Formato</th>
+          <th>Tipo</th>
+          <th>Sentimiento</th>
+          <th>Idioma</th>
+          <th>Traducción / Resumen</th>
+          <th>Ficha</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in quejas %}
+          <tr>
+            <td>#{{ q.id }}</td>
+            <td>{{ q.formato }}</td>
+            <td>{{ q.tipo_nombre }}</td>
+            <td>{{ q.sentimiento or "-" }}</td>
+            <td>{{ q.idioma or "-" }}</td>
+            <td>{{ q.texto_es or q.texto_original or "-" }}</td>
+            <td>
+              <details>
+                <summary>Ver ficha</summary>
+                <div class="ficha">
+                  <div><strong>Original:</strong></div>
+                  {% if q.formato == "foto" and q.foto_b64 %}
+                    <img src="data:image/jpeg;base64,{{ q.foto_b64 }}" alt="Foto queja #{{ q.id }}" />
+                  {% else %}
+                    <div>{{ q.texto_original or "-" }}</div>
+                  {% endif %}
+                  <div class="ficha-campo"><strong>Texto extraído (OCR):</strong> {{ q.texto_extraido or "-" }}</div>
+                  <div><strong>Traducción ({{ q.idioma or "-" }}):</strong> {{ q.texto_es or "-" }}</div>
+                  <div>
+                    <strong>Análisis:</strong>
+                    Tipo: {{ q.tipo_nombre }} ({{ q.metodo_clasif or "-" }}) |
+                    Sentimiento: {{ q.sentimiento or "-" }}
+                    (Pos: {{ q.score_positivo or "-" }}, Neu: {{ q.score_neutro or "-" }}, Neg: {{ q.score_negativo or "-" }})
+                  </div>
+                  <div><strong>Frases clave:</strong> {{ q.frases_clave or "-" }}</div>
+                  {% if q.error %}
+                    <div class="ficha-error"><strong>Error:</strong> {{ q.error }}</div>
+                  {% endif %}
+                </div>
+              </details>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7">No hay quejas procesadas con esos filtros.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const stats = {{ stats | tojson }};
+    const coloresSent = {
+      negativo: "#cf222e",
+      positivo: "#2da44e",
+      neutro: "#6e7781",
+      sin_dato: "#afb8c1"
+    };
+
+    function barraSimple(canvasId, mapa, etiqueta, color) {
+      const ctx = document.getElementById(canvasId);
+      new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: Object.keys(mapa),
+          datasets: [{
+            label: etiqueta,
+            data: Object.values(mapa),
+            backgroundColor: color || "#0969da"
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    barraSimple("chartTipo", stats.por_tipo, "Quejas", "#0969da");
+    barraSimple("chartFormato", stats.por_formato, "Quejas", "#bf8700");
+
+    // Por sentimiento: rojo negativo, verde positivo, gris neutro
+    const sentLabels = Object.keys(stats.por_sentimiento);
+    const sentValores = Object.values(stats.por_sentimiento);
+    const sentColores = sentLabels.map(
+      label => coloresSent[String(label).toLowerCase()] || "#0969da"
+    );
+
+    new Chart(document.getElementById("chartSentimiento"), {
+      type: "bar",
+      data: {
+        labels: sentLabels,
+        datasets: [{
+          label: "Quejas",
+          data: sentValores,
+          backgroundColor: sentColores
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    // Por idioma: diagrama de sectores con un color distinto por idioma
+    const idiomasLabels = Object.keys(stats.por_idioma);
+    const idiomasValores = Object.values(stats.por_idioma);
+    const paletaIdiomas = [
+      "#0969da",
+      "#2da44e",
+      "#cf222e",
+      "#8250df",
+      "#bf8700",
+      "#0e8a16",
+      "#d93f0b",
+      "#1f883d",
+      "#6e7781",
+      "#9a6700"
+    ];
+    const coloresIdiomas = idiomasLabels.map(
+      (_, idx) => paletaIdiomas[idx % paletaIdiomas.length]
+    );
+
+    new Chart(document.getElementById("chartIdioma"), {
+      type: "pie",
+      data: {
+        labels: idiomasLabels,
+        datasets: [{
+          label: "Quejas",
+          data: idiomasValores,
+          backgroundColor: coloresIdiomas
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: "bottom" }
+        }
+      }
+    });
+
+    // Sentimiento por tipo
+    const tipos = [...new Set(stats.sentimiento_por_tipo.map(r => r.tipo))];
+    const sentimientos = [...new Set(stats.sentimiento_por_tipo.map(r => r.sentimiento))];
+
+    new Chart(document.getElementById("chartSentTipo"), {
+      type: "bar",
+      data: {
+        labels: tipos,
+        datasets: sentimientos.map(s => ({
+          label: s,
+          data: tipos.map(t => {
+            const found = stats.sentimiento_por_tipo.find(r => r.tipo === t && r.sentimiento === s);
+            return found ? found.cantidad : 0;
+          }),
+          backgroundColor: coloresSent[String(s).toLowerCase()] || "#0969da"
+        }))
+      },
+      options: { responsive: true }
+    });
+
+    // Top 5 frases clave más repetidas
+    const top5Frases = (stats.top_frases || []).slice(0, 5);
+    new Chart(document.getElementById("chartFrases"), {
+      type: "bar",
+      data: {
+        labels: top5Frases.map(f => f.frase),
+        datasets: [{
+          label: "Apariciones",
+          data: top5Frases.map(f => f.cantidad),
+          backgroundColor: "#8250df"
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } }
+      }
+    });
+  </script>
+</body>
+</html>

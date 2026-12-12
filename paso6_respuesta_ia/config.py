@@ -4,6 +4,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE = Path(__file__).resolve().parent
+RAIZ_PROYECTO = BASE.parent
 load_dotenv(BASE / ".env")
 
 # Límites de entrada de Image Analysis 4.0, aplicados desde el primer paso.
@@ -41,3 +42,13 @@ AZURE_OPENAI_ENDPOINT = os.getenv("AZURE_OPENAI_ENDPOINT", "").strip()
 AZURE_OPENAI_API_KEY = os.getenv("AZURE_OPENAI_API_KEY", "").strip()
 AZURE_OPENAI_DEPLOYMENT_NAME = os.getenv("AZURE_OPENAI_DEPLOYMENT_NAME", "").strip()
 AZURE_OPENAI_API_VERSION = os.getenv("AZURE_OPENAI_API_VERSION", "").strip()
+
+# ===== BASE DE DATOS AZURE SQL Y CARGA DE DATASET =====
+AZURE_SQL_SERVER = os.getenv("AZURE_SQL_SERVER", "").strip()
+AZURE_SQL_DATABASE = os.getenv("AZURE_SQL_DATABASE", "").strip()
+AZURE_SQL_USER = os.getenv("AZURE_SQL_USER", "").strip()
+AZURE_SQL_PASSWORD = os.getenv("AZURE_SQL_PASSWORD", "").strip()
+
+TEXTO_CSV = Path(os.getenv("TEXTO_CSV", str(RAIZ_PROYECTO / "dataset" / "quejas_texto_100.csv")))
+FOTOS_CSV = Path(os.getenv("FOTOS_CSV", str(RAIZ_PROYECTO / "dataset" / "quejas_fotos_20.csv")))
+FOTOS_DIR = Path(os.getenv("FOTOS_DIR", str(RAIZ_PROYECTO / "notas")))
