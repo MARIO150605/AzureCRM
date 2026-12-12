@@ -1,22 +1,15 @@
 from pathlib import Path
 import os
 import re
-import sys
 import time
 import unicodedata
 
 from openai import APIError, APIStatusError, OpenAI
 import pymssql
 
-RAIZ = Path(__file__).resolve().parent
-PASO6_DIR = RAIZ / "paso6_respuesta_ia"
-
-if str(PASO6_DIR) not in sys.path:
-    sys.path.insert(0, str(PASO6_DIR))
-
-import config  # noqa: E402
-from servicios import language, respuesta_ia, storage, traductor, vision  # noqa: E402
-from servicios.errores import ErrorServicio  # noqa: E402
+import config 
+from servicios import language, respuesta_ia, storage, traductor, vision  
+from servicios.errores import ErrorServicio  
 
 # Bandera para comparar con Azure OpenAI; si responde un tipo válido, se usa ese tipo ('IA')
 COMPARAR_CON_IA = os.getenv("COMPARAR_CON_IA", "false").strip().lower() in {"1", "true", "si", "sí"}

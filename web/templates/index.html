@@ -9,6 +9,7 @@
 </head>
 <body>
   <h1>Estadísticas de Quejas</h1>
+  <a href="/formulario" class="btn">Nueva queja</a>
 
   {% if avisos %}
     <div class="aviso">Modo simulación activo en: {{ avisos | join(", ") }}</div>
@@ -116,11 +117,11 @@
     <table>
       <thead>
         <tr>
-          <th>ID</th>
-          <th>Formato</th>
-          <th>Tipo</th>
-          <th>Sentimiento</th>
-          <th>Idioma</th>
+          <th class= "col-estrecha">ID</th>
+          <th class= "col-estrecha">Formato</th>
+          <th class= "col-estrecha">Tipo</th>
+          <th class= "col-estrecha">Sentimiento</th>
+          <th class= "col-estrecha">Idioma</th>
           <th>Traducción / Resumen</th>
           <th>Ficha</th>
         </tr>
@@ -128,11 +129,11 @@
       <tbody>
         {% for q in quejas %}
           <tr>
-            <td>#{{ q.id }}</td>
-            <td>{{ q.formato }}</td>
-            <td>{{ q.tipo_nombre }}</td>
-            <td>{{ q.sentimiento or "-" }}</td>
-            <td>{{ q.idioma or "-" }}</td>
+            <td class= "col-estrecha">#{{ q.id }}</td>
+            <td class= "col-estrecha">{{ q.formato }}</td>
+            <td class= "col-estrecha">{{ q.tipo_nombre }}</td>
+            <td class= "col-estrecha">{{ q.sentimiento or "-" }}</td>
+            <td class= "col-estrecha">{{ q.idioma or "-" }}</td>
             <td>{{ q.texto_es or q.texto_original or "-" }}</td>
             <td>
               <details>

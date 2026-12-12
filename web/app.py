@@ -2,21 +2,23 @@ from base64 import b64encode
 from collections import Counter
 from pathlib import Path
 import sys
+from uuid import uuid4
 
+from azure.storage.blob import BlobServiceClient
 from flask import Flask, render_template, request
 import pymssql
 
 RAIZ = Path(__file__).resolve().parent.parent
-PASO6_DIR = RAIZ / "paso6_respuesta_ia"
+SRC_DIR = RAIZ / "src"
 
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
-if str(PASO6_DIR) not in sys.path:
-    sys.path.insert(0, str(PASO6_DIR))
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 import config  # noqa: E402
-from servicios import language, respuesta_ia, storage, traductor, vision  # noqa: E402
-from servicios.errores import ErrorServicio  # noqa: E402
+import procesar  # noqa: E402
+from servicios.errores import ErrorServicio, capturar_errores_azure  # noqa: E402
 
 BASE_WEB = Path(__file__).resolve().parent
 
@@ -38,6 +40,42 @@ def conectar_sql():
         timeout=30,
         login_timeout=30,
     )
+
+
+def subir_foto_blob(nombre_original: str, datos: bytes) -> str:
+    ext = Path(nombre_original).suffix.lower() or ".jpg"
+    nombre_blob = f"{uuid4().hex}{ext}"
+    with capturar_errores_azure("Azure Blob Storage"):
+        with BlobServiceClient.from_connection_string(
+            config.AZURE_STORAGE_CONNECTION_STRING,
+            retry_total=0,
+            connection_timeout=5,
+            read_timeout=25,
+        ) as servicio:
+            contenedor = servicio.get_container_client(config.AZURE_STORAGE_CONTAINER)
+            contenedor.get_blob_client(nombre_blob).upload_blob(datos, overwrite=False)
+    return nombre_blob
+
+
+def obtener_foto_base64(url_blob: str | None) -> str | None:
+    if not url_blob:
+        return None
+    try:
+        ruta = Path(url_blob)
+        if ruta.is_file():
+            datos = ruta.read_bytes()
+        else:
+            with BlobServiceClient.from_connection_string(
+                config.AZURE_STORAGE_CONNECTION_STRING,
+                retry_total=0,
+                connection_timeout=5,
+                read_timeout=20,
+            ) as cliente:
+                contenedor = cliente.get_container_client(config.AZURE_STORAGE_CONTAINER)
+                datos = contenedor.get_blob_client(ruta.name).download_blob().readall()
+        return b64encode(datos).decode("ascii")
+    except Exception:
+        return None
 
 
 def obtener_resumen(cursor) -> dict:
@@ -175,34 +213,6 @@ def obtener_estadisticas(cursor) -> dict:
     }
 
 
-def obtener_foto_base64(url_blob: str | None) -> str | None:
-    if not url_blob:
-        return None
-    try:
-        ruta = Path(url_blob)
-        if ruta.is_file():
-            datos = ruta.read_bytes()
-        elif storage.en_simulacion():
-            candidata = storage.CARPETA / ruta.name
-            if not candidata.is_file():
-                return None
-            datos = candidata.read_bytes()
-        else:
-            from azure.storage.blob import BlobServiceClient
-
-            with BlobServiceClient.from_connection_string(
-                config.AZURE_STORAGE_CONNECTION_STRING,
-                retry_total=0,
-                connection_timeout=5,
-                read_timeout=20,
-            ) as cliente:
-                contenedor = cliente.get_container_client(config.AZURE_STORAGE_CONTAINER)
-                datos = contenedor.get_blob_client(ruta.name).download_blob().readall()
-        return b64encode(datos).decode("ascii")
-    except Exception:
-        return None
-
-
 def obtener_quejas(cursor, filtros: dict) -> list[dict]:
     sql = """
         SELECT
@@ -286,9 +296,6 @@ def inicio():
         "formato": (request.args.get("formato") or "").strip(),
     }
 
-    servicios = [storage, vision, traductor, language, respuesta_ia]
-    avisos = [s.NOMBRE for s in servicios if s.en_simulacion()]
-
     try:
         conn = conectar_sql()
         cursor = conn.cursor(as_dict=True)
@@ -298,11 +305,10 @@ def inicio():
         opciones = obtener_opciones_filtro(cursor)
         cursor.close()
         conn.close()
-    except ErrorServicio as exc:
+    except Exception as exc:
         return render_template(
             "index.html",
             error=str(exc),
-            avisos=avisos,
             resumen={"total_quejas": 0, "num_idiomas": 0, "formatos": {}, "pct_negativas": 0},
             stats={
                 "por_tipo": {},
@@ -320,7 +326,6 @@ def inicio():
     return render_template(
         "index.html",
         error=None,
-        avisos=avisos,
         resumen=resumen,
         stats=stats,
         quejas=quejas,
@@ -328,6 +333,151 @@ def inicio():
         opciones=opciones,
     )
 
+
+@app.route("/formulario", methods=["GET", "POST"])
+def formulario():
+    texto = (request.form.get("texto") or "").strip()
+    resultado = None
+    error = None
+
+    if request.method == "POST":
+        conn = None
+        try:
+            archivo = request.files.get("imagen")
+            tiene_foto = bool(archivo and archivo.filename)
+            tiene_texto = bool(texto)
+
+            if tiene_foto and tiene_texto:
+                raise ErrorServicio("Introduce solo el texto de la queja o sube una foto, pero no ambos a la vez.")
+
+            if not tiene_foto and not tiene_texto:
+                raise ErrorServicio("Introduce el texto de la queja o sube una foto.")
+
+            datos_img = b""
+            if tiene_foto:
+                datos_img = archivo.read()
+                if not datos_img:
+                    raise ErrorServicio("La imagen seleccionada está vacía.")
+                if len(datos_img) > config.LIMITE_IMAGEN:
+                    raise ErrorServicio("La imagen supera el límite de 20 MB.")
+
+            conn = conectar_sql()
+            read_cur = conn.cursor(as_dict=True)
+            write_cur = conn.cursor()
+
+            catalogo_tipos = procesar.cargar_catalogo_tipos(read_cur)
+            id_a_nombre = {tipo_id: nombre for nombre, tipo_id in catalogo_tipos.items()}
+
+            if tiene_foto:
+                nombre_blob = subir_foto_blob(archivo.filename, datos_img)
+                write_cur.execute(
+                    """
+                    INSERT INTO QUEJAS (formato, texto_original, url_blob, procesada)
+                    OUTPUT INSERTED.id
+                    VALUES ('foto', NULL, %s, 0);
+                    """,
+                    (nombre_blob,),
+                )
+                queja_id = int(write_cur.fetchone()[0])
+                conn.commit()
+
+                fila = {
+                    "id": queja_id,
+                    "formato": "foto",
+                    "texto_original": None,
+                    "url_blob": nombre_blob,
+                }
+                datos = procesar.procesar_queja(fila, catalogo_tipos)
+                procesar.guardar_analisis(write_cur, queja_id, datos, error_msg=None)
+                procesar.marcar_procesada(write_cur, queja_id)
+                conn.commit()
+
+                resultado = {
+                    "id_queja": queja_id,
+                    "nombre": archivo.filename,
+                    "blob": nombre_blob,
+                    "previa": b64encode(datos_img).decode("ascii"),
+                    "ocr": datos.get("texto_extraido") or "",
+                    "traduccion": {
+                        "idioma": datos.get("idioma"),
+                        "confianza": None,
+                        "texto_es": datos.get("texto_es") or "",
+                    },
+                    "analisis": {
+                        "etiqueta": (datos.get("sentimiento") or "neutro").capitalize(),
+                        "puntuaciones": {
+                            "Positivo": datos.get("score_positivo") or 0.0,
+                            "Neutro": datos.get("score_neutro") or 0.0,
+                            "Negativo": datos.get("score_negativo") or 0.0,
+                        },
+                        "frases": [f.strip() for f in (datos.get("frases_clave") or "").split(",") if f.strip()],
+                    },
+                    "tipo": id_a_nombre.get(datos.get("id_tipo"), "consulta"),
+                }
+            else:
+                write_cur.execute(
+                    """
+                    INSERT INTO QUEJAS (formato, texto_original, url_blob, procesada)
+                    OUTPUT INSERTED.id
+                    VALUES ('texto', %s, NULL, 0);
+                    """,
+                    (texto,),
+                )
+                queja_id = int(write_cur.fetchone()[0])
+                conn.commit()
+
+                fila = {
+                    "id": queja_id,
+                    "formato": "texto",
+                    "texto_original": texto,
+                    "url_blob": None,
+                }
+                datos = procesar.procesar_queja(fila, catalogo_tipos)
+                procesar.guardar_analisis(write_cur, queja_id, datos, error_msg=None)
+                procesar.marcar_procesada(write_cur, queja_id)
+                conn.commit()
+
+                resultado = {
+                    "id_queja": queja_id,
+                    "nombre": f"Texto #{queja_id}",
+                    "blob": None,
+                    "previa": None,
+                    "ocr": texto,
+                    "traduccion": {
+                        "idioma": datos.get("idioma"),
+                        "confianza": None,
+                        "texto_es": datos.get("texto_es") or "",
+                    },
+                    "analisis": {
+                        "etiqueta": (datos.get("sentimiento") or "neutro").capitalize(),
+                        "puntuaciones": {
+                            "Positivo": datos.get("score_positivo") or 0.0,
+                            "Neutro": datos.get("score_neutro") or 0.0,
+                            "Negativo": datos.get("score_negativo") or 0.0,
+                        },
+                        "frases": [f.strip() for f in (datos.get("frases_clave") or "").split(",") if f.strip()],
+                    },
+                    "tipo": id_a_nombre.get(datos.get("id_tipo"), "consulta"),
+                }
+
+            write_cur.close()
+            read_cur.close()
+            conn.close()
+        except Exception as exc:
+            if conn is not None:
+                try:
+                    conn.rollback()
+                    conn.close()
+                except Exception:
+                    pass
+            error = str(exc)
+
+    return render_template(
+        "formulario.html",
+        texto=texto,
+        resultado=resultado,
+        error=error,
+    )
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

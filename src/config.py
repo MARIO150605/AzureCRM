@@ -51,4 +51,4 @@ AZURE_SQL_PASSWORD = os.getenv("AZURE_SQL_PASSWORD", "").strip()
 
 TEXTO_CSV = Path(os.getenv("TEXTO_CSV", str(RAIZ_PROYECTO / "dataset" / "quejas_texto_100.csv")))
 FOTOS_CSV = Path(os.getenv("FOTOS_CSV", str(RAIZ_PROYECTO / "dataset" / "quejas_fotos_20.csv")))
-FOTOS_DIR = Path(os.getenv("FOTOS_DIR", str(RAIZ_PROYECTO / "notas")))
+FOTOS_DIR = Path(os.getenv("FOTOS_DIR", str(RAIZ_PROYECTO / "dataset" / "notas")))

@@ -1,17 +1,9 @@
 from pathlib import Path
-import sys
-
 import pandas as pd
 import pymssql
 
-RAIZ = Path(__file__).resolve().parent
-PASO6_DIR = RAIZ / "paso6_respuesta_ia"
-
-if str(PASO6_DIR) not in sys.path:
-    sys.path.insert(0, str(PASO6_DIR))
-
-import config  # noqa: E402
-from servicios.storage import CARPETA, en_simulacion, guardar_imagen  # noqa: E402
+import config 
+from servicios.storage import CARPETA, en_simulacion, guardar_imagen  
 
 FORMATOS = {
     "JPEG": {"jpg", "jpeg"},

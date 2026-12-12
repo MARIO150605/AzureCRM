@@ -12,13 +12,16 @@
       <p class="marca"><span aria-hidden="true"></span> Atención al cliente</p>
       <h1>Notas de clientes</h1>
       <p class="introduccion">Sube una foto de la nota manuscrita para revisarla.</p>
+      <a href="/" class="btn">Volver al dashboard</a>
     </header>
 
     <form class="formulario tarjeta" method="post" enctype="multipart/form-data">
       <div>
+        <label for="texto">Texto de la queja</label>
+        <input type="text" name="texto" id="texto" value="{{ texto or '' }}">
         <label for="imagen">Foto de la nota</label>
         <input type="file" name="imagen" id="imagen"
-               accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff" aria-describedby="formatos" required>
+               accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff" aria-describedby="formatos">
         <small id="formatos">JPG, PNG, BMP o TIFF · Menos de 20 MB</small>
       </div>
       <button type="submit">Procesar nota <span aria-hidden="true">→</span></button>
