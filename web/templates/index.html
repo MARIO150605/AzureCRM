@@ -75,9 +75,9 @@
   </div>
 
   <!-- Listado y filtros -->
-  <div class="card">
+  <div class="card" id="listado-quejas">
     <h2>Listado de quejas procesadas ({{ quejas | length }})</h2>
-    <form method="get" class="filtros">
+    <form method="get" action="{{ url_for('inicio') }}#listado-quejas" class="filtros">
       <label>Tipo
         <select name="tipo">
           <option value="">Todos</option>
@@ -111,54 +111,67 @@
         </select>
       </label>
       <button type="submit">Filtrar</button>
-      <a href="/" class="btn">Limpiar</a>
+      <a href="/#listado-quejas" class="btn">Limpiar</a>
     </form>
 
     <table>
       <thead>
         <tr>
-          <th class= "col-estrecha">ID</th>
-          <th class= "col-estrecha">Formato</th>
-          <th class= "col-estrecha">Tipo</th>
-          <th class= "col-estrecha">Sentimiento</th>
-          <th class= "col-estrecha">Idioma</th>
+          <th class="col-estrecha"># ID</th>
+          <th class="col-estrecha"> Formato</th>
+          <th class="col-estrecha">Tipo</th>
+          <th class="col-estrecha">Sentimiento</th>
+          <th class="col-estrecha">Idioma</th>
           <th>Traducción / Resumen</th>
           <th>Ficha</th>
         </tr>
       </thead>
       <tbody>
         {% for q in quejas %}
-          <tr>
-            <td class= "col-estrecha">#{{ q.id }}</td>
-            <td class= "col-estrecha">{{ q.formato }}</td>
-            <td class= "col-estrecha">{{ q.tipo_nombre }}</td>
-            <td class= "col-estrecha">{{ q.sentimiento or "-" }}</td>
-            <td class= "col-estrecha">{{ q.idioma or "-" }}</td>
+          {% set num_orden = (quejas | length) - loop.index0 %}
+          <tr class="fila-queja">
+            <td class="col-estrecha">{{ num_orden }}</td>
+            <td class="col-estrecha">{{ q.formato }}</td>
+            <td class="col-estrecha">{{ q.tipo_nombre }}</td>
+            <td class="col-estrecha">{{ q.sentimiento or "-" }}</td>
+            <td class="col-estrecha">{{ q.idioma or "-" }}</td>
             <td>{{ q.texto_es or q.texto_original or "-" }}</td>
             <td>
-              <details>
-                <summary>Ver ficha</summary>
-                <div class="ficha">
-                  <div><strong>Original:</strong></div>
-                  {% if q.formato == "foto" and q.foto_b64 %}
-                    <img src="data:image/jpeg;base64,{{ q.foto_b64 }}" alt="Foto queja #{{ q.id }}" />
-                  {% else %}
-                    <div>{{ q.texto_original or "-" }}</div>
-                  {% endif %}
-                  <div class="ficha-campo"><strong>Texto extraído (OCR):</strong> {{ q.texto_extraido or "-" }}</div>
-                  <div><strong>Traducción ({{ q.idioma or "-" }}):</strong> {{ q.texto_es or "-" }}</div>
+              <button type="button" class="btn-ficha" onclick="toggleFicha(this, 'ficha-{{ q.id }}')">
+                Ver ficha
+              </button>
+            </td>
+          </tr>
+          <tr id="ficha-{{ q.id }}" class="fila-ficha" hidden>
+            <td colspan="7">
+              <div class="ficha">
+                <div class="ficha-grid">
                   <div>
-                    <strong>Análisis:</strong>
-                    Tipo: {{ q.tipo_nombre }} ({{ q.metodo_clasif or "-" }}) |
-                    Sentimiento: {{ q.sentimiento or "-" }}
-                    (Pos: {{ q.score_positivo or "-" }}, Neu: {{ q.score_neutro or "-" }}, Neg: {{ q.score_negativo or "-" }})
+                    <div><strong>Original:</strong></div>
+                    {% if q.formato == "foto" and q.foto_b64 %}
+                      <img src="data:image/jpeg;base64,{{ q.foto_b64 }}" alt="Foto queja #{{ q.id }}" />
+                    {% else %}
+                      <div class="texto-nota">{{ q.texto_original or "-" }}</div>
+                    {% endif %}
                   </div>
-                  <div><strong>Frases clave:</strong> {{ q.frases_clave or "-" }}</div>
-                  {% if q.error %}
-                    <div class="ficha-error"><strong>Error:</strong> {{ q.error }}</div>
-                  {% endif %}
+                  <div>
+                    {% if q.formato == "foto" %}
+                      <div class="ficha-campo"><strong>Texto extraído (OCR):</strong> {{ q.texto_extraido or "-" }}</div>
+                    {% endif %}
+                    <div class="ficha-campo"><strong>Traducción ({{ q.idioma or "-" }}):</strong> {{ q.texto_es or "-" }}</div>
+                    <div class="ficha-campo">
+                      <strong>Análisis:</strong>
+                      Tipo: {{ q.tipo_nombre }} ({{ q.metodo_clasif or "-" }}) |
+                      Sentimiento: {{ q.sentimiento or "-" }}
+                      (Pos: {{ q.score_positivo or "-" }}, Neu: {{ q.score_neutro or "-" }}, Neg: {{ q.score_negativo or "-" }})
+                    </div>
+                    <div class="ficha-campo"><strong>Frases clave:</strong> {{ q.frases_clave or "-" }}</div>
+                    {% if q.error %}
+                      <div class="ficha-error"><strong>Error:</strong> {{ q.error }}</div>
+                    {% endif %}
+                  </div>
                 </div>
-              </details>
+              </div>
             </td>
           </tr>
         {% else %}
@@ -298,6 +311,14 @@
         plugins: { legend: { display: false } }
       }
     });
+
+    function toggleFicha(btn, idFila) {
+      const fila = document.getElementById(idFila);
+      if (!fila) return;
+      const abriendo = fila.hidden;
+      fila.hidden = !abriendo;
+      btn.textContent = abriendo ? "Ocultar ficha" : "Ver ficha";
+    }
   </script>
 </body>
 </html>

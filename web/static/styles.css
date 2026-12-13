@@ -201,24 +201,48 @@ th {
   background: #11161d;
 }
 
-tbody tr:hover {
+tbody tr.fila-queja:hover {
   background: rgba(255, 255, 255, .02);
 }
 
-details summary {
-  cursor: pointer;
+.btn-ficha {
+  padding: .35rem .7rem;
+  font-size: .85rem;
+  background: #252d38;
   color: var(--verde);
-  font-weight: 650;
+  border: 1px solid var(--borde);
+}
+
+.btn-ficha:hover {
+  background: #2e3744;
+  border-color: var(--verde);
+}
+
+.fila-ficha > td {
+  padding-top: 0;
+  padding-bottom: 1rem;
+  background: rgba(14, 17, 22, .45);
 }
 
 .ficha {
-  margin-top: .65rem;
-  padding: .85rem 1rem;
+  margin-top: .35rem;
+  padding: 1rem 1.25rem;
   background: var(--fondo);
   border: 1px solid var(--borde);
   border-radius: .65rem;
   display: grid;
   gap: .45rem;
+}
+
+.ficha-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem 1.5rem;
+  align-items: start;
+}
+
+.ficha-campo {
+  margin-bottom: .55rem;
 }
 
 .ficha img {
@@ -228,6 +252,7 @@ details summary {
   object-fit: contain;
   border-radius: .5rem;
   background: #090b0f;
+  margin-top: .35rem;
 }
 
 .ficha-error {
@@ -238,14 +263,7 @@ details summary {
   border-radius: .35rem;
 }
 
-@media (max-width: 52rem) {
-  table {
-    display: block;
-    overflow-x: auto;
-  }
-}
-
-/* ===== Separación extra en ID, Sentimiento e Idioma ===== */
+/* ===== Separación extra en #, Sentimiento e Idioma ===== */
 th.col-estrecha,
 td.col-estrecha {
   padding-right: 1.5rem;
@@ -260,4 +278,11 @@ td.col-estrecha:nth-child(4) {
 th.col-estrecha:nth-child(5),
 td.col-estrecha:nth-child(5) {
   min-width: 6.5rem;
+}
+
+@media (max-width: 52rem) {
+  table {
+    display: block;
+    overflow-x: auto;
+  }
 }
