@@ -10,8 +10,5 @@ azure-ai-textanalytics==5.4.0
 openai==3.57.0
 pytest==9.2.0
 httpx2==2.16.2
-
-# pandas==3.1.2
-# numpy
-# python-dateutil
-# tzdata
+pandas==3.1.2
+pymssql==2.3.4
