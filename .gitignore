@@ -7,3 +7,5 @@ mis_appsettings.json
 .DS_Store
 .vscode
 procesar.zip
+costes*.txt
+eval*.txt
