@@ -40,6 +40,12 @@ h2 {
   margin-bottom: 1rem;
 }
 
+.grid-charts h2 {
+  font-size: 1.05rem;
+  color: var(--suave);
+  margin-bottom: .85rem;
+}
+
 h3 {
   font-size: 1.05rem;
   color: var(--suave);
@@ -53,6 +59,15 @@ h3 {
   border-radius: 1rem;
   background: var(--tarjeta);
   overflow-wrap: anywhere;
+}
+
+.aviso {
+  margin: 1rem 0;
+  padding: .75rem 1rem;
+  border-left: .28rem solid var(--bosque);
+  border-radius: .45rem;
+  background: #10291d;
+  color: #e2fee8;
 }
 
 .error {
@@ -135,9 +150,10 @@ a.btn:hover {
   margin-bottom: 1.5rem;
 }
 
-.grid-charts canvas {
-  width: 100% !important;
-  max-height: 18rem;
+.canvas-wrap {
+  position: relative;
+  height: 16rem;
+  width: 100%;
 }
 
 .card-frases {
@@ -180,6 +196,11 @@ select {
 }
 
 /* ===== Tabla y fichas ===== */
+.tabla-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -263,6 +284,19 @@ tbody tr.fila-queja:hover {
   border-radius: .35rem;
 }
 
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+  margin-top: 1rem;
+}
+
+.paginacion-info {
+  color: var(--suave);
+  font-size: .9rem;
+}
+
 /* ===== Separación extra en #, Sentimiento e Idioma ===== */
 th.col-estrecha,
 td.col-estrecha {
@@ -278,11 +312,4 @@ td.col-estrecha:nth-child(4) {
 th.col-estrecha:nth-child(5),
 td.col-estrecha:nth-child(5) {
   min-width: 6.5rem;
-}
-
-@media (max-width: 52rem) {
-  table {
-    display: block;
-    overflow-x: auto;
-  }
 }
